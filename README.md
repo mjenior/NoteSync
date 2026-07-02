@@ -49,7 +49,7 @@ variables override both:
 NOTESYNC_REMOTE=gdrive:Supernote/Note
 NOTESYNC_LOCAL_DIR=~/Supernote/notes
 NOTESYNC_SYNC_MODE=copy      # "copy" never deletes local files; "sync" mirrors the remote
-# NOTESYNC_OUTPUT_DIR=~/Supernote/txt   # default: alongside each .note
+# NOTESYNC_OUTPUT_DIR=~/Supernote/png   # default: alongside each .note
 NOTESYNC_POLICY=strict       # supernote-tool parsing policy: strict | loose
 ```
 
@@ -64,9 +64,8 @@ notesync convert --force  # reconvert everything, ignoring timestamps
 ```
 
 Each page of a `.note` becomes a separate image named `<note>-<page>.png`
-(e.g. `journal-01.png`, `journal-02.png`). Because the handwriting itself is
-rasterized, this works for every note regardless of whether it was created
-with real-time recognition.
+(e.g. `journal-01.png`, `journal-02.png`), rasterized directly from the
+handwriting itself.
 
 Conversion is incremental: a `.note` is skipped when its first page image
 already exists and is newer than the note. Use `--force` to re-render.

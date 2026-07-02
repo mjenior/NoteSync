@@ -1,8 +1,6 @@
 """Convert Supernote .note files to .png images using supernotelib.
 
-Renders each notebook page to a PNG. Unlike text extraction, this works
-for every note regardless of whether it was created with real-time
-recognition, since it rasterizes the handwriting itself.
+Renders each notebook page to a PNG by rasterizing the handwriting itself.
 """
 
 from __future__ import annotations
