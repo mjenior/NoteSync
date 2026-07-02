@@ -1,11 +1,11 @@
 # notesync
 
-This is a simple python CLI tool I created to sync my Supernote files from Gdrive locally, then convert them to easily LLM-interpretable txt format.
+This is a simple python CLI tool I created to sync my Supernote files from Gdrive locally, then convert them to page images that an LLM can read directly.
 
 Requires rclone access configuration as well as setup of Gdrive Supernote syncing.
 
 Sync Supernote `.note` files from a cloud remote via [rclone](https://rclone.org/),
-then extract their real-time recognition text to `.txt` files using
+then render each page to a `.png` image using
 [supernote-tool](https://github.com/jya-dev/supernote-tool).
 
 ## Prerequisites
@@ -37,7 +37,7 @@ notesync init
 This prompts for:
 - the rclone remote path where your Supernote uploads notes (e.g. `gdrive:Supernote/Note`)
 - the local directory to sync into
-- an optional output directory for `.txt` files (default: alongside each `.note`)
+- an optional output directory for `.png` files (default: alongside each `.note`)
 
 Alternatively, copy `.env.example` to `.env` and edit it by hand.
 
@@ -51,7 +51,6 @@ NOTESYNC_LOCAL_DIR=~/Supernote/notes
 NOTESYNC_SYNC_MODE=copy      # "copy" never deletes local files; "sync" mirrors the remote
 # NOTESYNC_OUTPUT_DIR=~/Supernote/txt   # default: alongside each .note
 NOTESYNC_POLICY=strict       # supernote-tool parsing policy: strict | loose
-# NOTESYNC_PAGE_SEPARATOR    # separator between pages; {page} expands to the page number
 ```
 
 ## Usage
@@ -64,9 +63,13 @@ notesync run --dry-run    # preview what would transfer and convert
 notesync convert --force  # reconvert everything, ignoring timestamps
 ```
 
-Conversion is incremental: a `.note` is skipped when its `.txt` already exists
-and is newer. Notes created **without** real-time recognition have no text
-layer and are skipped with a warning.
+Each page of a `.note` becomes a separate image named `<note>-<page>.png`
+(e.g. `journal-01.png`, `journal-02.png`). Because the handwriting itself is
+rasterized, this works for every note regardless of whether it was created
+with real-time recognition.
+
+Conversion is incremental: a `.note` is skipped when its first page image
+already exists and is newer than the note. Use `--force` to re-render.
 
 ## Development
 

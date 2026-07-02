@@ -9,9 +9,8 @@ Recognized variables:
     NOTESYNC_REMOTE          rclone remote:path, e.g. gdrive:Supernote/Note
     NOTESYNC_LOCAL_DIR       local directory for .note files
     NOTESYNC_SYNC_MODE       "copy" (default, non-destructive) or "sync"
-    NOTESYNC_OUTPUT_DIR      directory for .txt output (unset: alongside notes)
+    NOTESYNC_OUTPUT_DIR      directory for .png output (unset: alongside notes)
     NOTESYNC_POLICY          supernotelib parsing policy: "strict" or "loose"
-    NOTESYNC_PAGE_SEPARATOR  separator between pages; {page} expands to page number
 """
 
 from __future__ import annotations
@@ -54,9 +53,8 @@ class SyncConfig:
 
 @dataclass
 class ConvertConfig:
-    output_dir: Optional[Path] = None  # None: write .txt next to each .note
+    output_dir: Optional[Path] = None  # None: write .png next to each .note
     policy: str = "strict"
-    page_separator: str = "\n\n--- page {page} ---\n\n"
 
 
 @dataclass
@@ -98,8 +96,6 @@ def load_config(path: Optional[Path] = None) -> Config:
         if policy not in ("strict", "loose"):
             raise ConfigError(f"NOTESYNC_POLICY must be 'strict' or 'loose', got {policy!r}")
         cfg.convert.policy = policy
-    if values.get("NOTESYNC_PAGE_SEPARATOR"):
-        cfg.convert.page_separator = values["NOTESYNC_PAGE_SEPARATOR"]
 
     return cfg
 
@@ -124,7 +120,7 @@ def write_config(
     if output_dir:
         lines.append(f"NOTESYNC_OUTPUT_DIR={output_dir}")
     else:
-        lines.append("# NOTESYNC_OUTPUT_DIR=~/Supernote/txt  # default: alongside .note files")
+        lines.append("# NOTESYNC_OUTPUT_DIR=~/Supernote/png  # default: alongside .note files")
     lines.append("NOTESYNC_POLICY=strict")
     lines.append("")
 
