@@ -8,6 +8,7 @@ from typing import Optional
 
 import typer
 
+from . import audio as audio_module
 from . import config as config_module
 from . import convert as convert_module
 from . import sync as sync_module
@@ -38,6 +39,7 @@ def _resolve(
     remote: Optional[str],
     local_dir: Optional[Path],
     output_dir: Optional[Path],
+    audio_source_dir: Optional[Path] = None,
 ) -> config_module.Config:
     if remote is not None:
         cfg.sync.remote = remote
@@ -45,6 +47,8 @@ def _resolve(
         cfg.sync.local_dir = local_dir.expanduser()
     if output_dir is not None:
         cfg.convert.output_dir = output_dir.expanduser()
+    if audio_source_dir is not None:
+        cfg.audio.source_dir = audio_source_dir.expanduser()
     return cfg
 
 
@@ -60,6 +64,24 @@ def _do_sync(cfg: config_module.Config, dry_run: bool, verbose: bool) -> None:
     except sync_module.SyncError as e:
         typer.secho(str(e), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1)
+
+
+def _do_audio(cfg: config_module.Config, dry_run: bool, verbose: bool) -> None:
+    try:
+        result = audio_module.copy_audio(
+            cfg.audio.source_dir,
+            cfg.sync.local_dir,
+            exts=cfg.audio.exts,
+            dry_run=dry_run,
+            verbose=verbose,
+        )
+    except audio_module.AudioError as e:
+        typer.secho(str(e), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    verb = "would copy" if dry_run else "copied"
+    typer.echo(
+        f"audio {verb}: {len(result.copied)}, up to date: {len(result.skipped_up_to_date)}"
+    )
 
 
 def _do_convert(
@@ -92,6 +114,9 @@ def init(
     remote: Optional[str] = typer.Option(None, help="rclone remote:path, e.g. gdrive:Supernote/Note"),
     local_dir: Optional[str] = typer.Option(None, help="Local directory for .note files"),
     output_dir: Optional[str] = typer.Option(None, help="Directory for .png output (blank: alongside notes)"),
+    audio_source_dir: Optional[str] = typer.Option(
+        None, help="USB directory to copy audio from (blank: disabled)"
+    ),
 ) -> None:
     """Create the notesync .env config file interactively."""
     path = config_module.config_path()
@@ -114,8 +139,14 @@ def init(
         output_dir = typer.prompt(
             "Output directory for .png files (blank: alongside notes)", default=""
         )
+    if audio_source_dir is None:
+        audio_source_dir = typer.prompt(
+            "Audio source directory on USB device (blank: disabled)", default=""
+        )
 
-    written = config_module.write_config(remote, local_dir, output_dir)
+    written = config_module.write_config(
+        remote, local_dir, output_dir, audio_source_dir=audio_source_dir
+    )
     typer.secho(f"Wrote {written}", fg=typer.colors.GREEN)
 
 
@@ -149,6 +180,29 @@ def convert(
 
 
 @app.command()
+def audio(
+    source_dir: Optional[Path] = typer.Option(
+        None, help="Override audio source directory on the USB device"
+    ),
+    local_dir: Optional[Path] = typer.Option(None, help="Override configured local directory"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be copied"),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+) -> None:
+    """Copy audio recordings from a plugged-in USB device into the local notes directory."""
+    _setup_logging(verbose)
+    cfg = _resolve(_load_config(), None, local_dir, None, source_dir)
+    if cfg.audio.source_dir is None:
+        typer.secho(
+            "No audio source directory configured. Set NOTESYNC_AUDIO_SOURCE_DIR "
+            "or pass --source-dir.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    _do_audio(cfg, dry_run, verbose)
+
+
+@app.command()
 def run(
     remote: Optional[str] = typer.Option(None, help="Override configured remote:path"),
     local_dir: Optional[Path] = typer.Option(None, help="Override configured local directory"),
@@ -157,10 +211,12 @@ def run(
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview sync and conversion"),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
 ) -> None:
-    """Sync then convert: the full pipeline."""
+    """Sync (and optionally copy USB audio) then convert: the full pipeline."""
     _setup_logging(verbose)
     cfg = _resolve(_load_config(), remote, local_dir, output_dir)
     _do_sync(cfg, dry_run, verbose)
+    if cfg.audio.source_dir is not None:
+        _do_audio(cfg, dry_run, verbose)
     result = _do_convert(cfg, force, dry_run)
     if result.failed:
         raise typer.Exit(code=1)

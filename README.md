@@ -19,6 +19,7 @@ then render each page to a `.png` image using
 ## Install
 
 ```sh
+cd notesync
 uv tool install .    # installs the notesync command on your PATH
 ```
 
@@ -38,6 +39,7 @@ This prompts for:
 - the rclone remote path where your Supernote uploads notes (e.g. `gdrive:Supernote/Note`)
 - the local directory to sync into
 - an optional output directory for `.png` files (default: alongside each `.note`)
+- an optional audio source directory on a plugged-in USB device (blank: disabled)
 
 Alternatively, copy `.env.example` to `.env` and edit it by hand.
 
@@ -51,13 +53,33 @@ NOTESYNC_LOCAL_DIR=~/Supernote/notes
 NOTESYNC_SYNC_MODE=copy      # "copy" never deletes local files; "sync" mirrors the remote
 # NOTESYNC_OUTPUT_DIR=~/Supernote/png   # default: alongside each .note
 NOTESYNC_POLICY=strict       # supernote-tool parsing policy: strict | loose
+# NOTESYNC_AUDIO_SOURCE_DIR=/media/you/SUPERNOTE/EXPORT  # USB dir to copy audio from
+# NOTESYNC_AUDIO_EXTS=.mp3,.wav   # audio extensions to copy (default: .mp3,.wav)
 ```
+
+## Audio recordings
+
+If your Supernote also stores voice recordings, notesync can copy them from a
+plugged-in USB device into the same local notes directory. Set
+`NOTESYNC_AUDIO_SOURCE_DIR` to the directory on the mounted device (e.g.
+`/media/you/SUPERNOTE/EXPORT`) and run:
+
+```sh
+notesync audio            # copy audio from the USB device
+notesync audio --dry-run  # preview what would be copied
+```
+
+Copying is incremental: a file is skipped when a same-named copy already exists
+locally and is at least as new as the source. When `NOTESYNC_AUDIO_SOURCE_DIR`
+is set, `notesync run` performs this copy as part of the pipeline (after sync,
+before convert); when it is unset, audio copying is skipped entirely.
 
 ## Usage
 
 ```sh
 notesync run              # sync then convert (the full pipeline)
 notesync sync             # rclone pull only
+notesync audio            # copy audio from a plugged-in USB device
 notesync convert          # convert already-synced notes only
 notesync run --dry-run    # preview what would transfer and convert
 notesync convert --force  # reconvert everything, ignoring timestamps

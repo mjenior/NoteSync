@@ -20,6 +20,34 @@ def test_load_missing_file_returns_defaults(tmp_path):
     assert cfg.sync.mode == "copy"
     assert cfg.convert.output_dir is None
     assert cfg.convert.policy == "strict"
+    assert cfg.audio.source_dir is None
+    assert cfg.audio.exts == (".mp3", ".wav")
+
+
+def test_load_audio_settings(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text(
+        "NOTESYNC_AUDIO_SOURCE_DIR=~/usb/EXPORT\n"
+        "NOTESYNC_AUDIO_EXTS=mp3, .WAV ,m4a\n"
+    )
+    cfg = load_config(path)
+    assert cfg.audio.source_dir == Path("~/usb/EXPORT").expanduser()
+    # extensions are normalized to lowercase, dot-prefixed
+    assert cfg.audio.exts == (".mp3", ".wav", ".m4a")
+
+
+def test_empty_audio_exts_raises(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text("NOTESYNC_AUDIO_EXTS=,\n")
+    with pytest.raises(ConfigError):
+        load_config(path)
+
+
+def test_write_config_with_audio_source(tmp_path):
+    path = tmp_path / ".env"
+    write_config("gdrive:Note", "~/notes", audio_source_dir="/media/x/EXPORT", path=path)
+    cfg = load_config(path)
+    assert cfg.audio.source_dir == Path("/media/x/EXPORT")
 
 
 def test_load_full_env_file(tmp_path):

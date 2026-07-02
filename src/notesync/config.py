@@ -6,11 +6,13 @@ in the current directory first, then ~/.config/notesync/.env
 (or $XDG_CONFIG_HOME/notesync/.env). CLI flags override everything.
 
 Recognized variables:
-    NOTESYNC_REMOTE          rclone remote:path, e.g. gdrive:Supernote/Note
-    NOTESYNC_LOCAL_DIR       local directory for .note files
-    NOTESYNC_SYNC_MODE       "copy" (default, non-destructive) or "sync"
-    NOTESYNC_OUTPUT_DIR      directory for .png output (unset: alongside notes)
-    NOTESYNC_POLICY          supernotelib parsing policy: "strict" or "loose"
+    NOTESYNC_REMOTE            rclone remote:path, e.g. gdrive:Supernote/Note
+    NOTESYNC_LOCAL_DIR         local directory for .note files
+    NOTESYNC_SYNC_MODE         "copy" (default, non-destructive) or "sync"
+    NOTESYNC_OUTPUT_DIR        directory for .png output (unset: alongside notes)
+    NOTESYNC_POLICY            supernotelib parsing policy: "strict" or "loose"
+    NOTESYNC_AUDIO_SOURCE_DIR  directory on a plugged-in USB device to copy audio from
+    NOTESYNC_AUDIO_EXTS        comma-separated audio extensions (default: .mp3,.wav)
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 from dotenv import dotenv_values
 
@@ -58,9 +60,31 @@ class ConvertConfig:
 
 
 @dataclass
+class AudioConfig:
+    # Directory on a plugged-in USB device to copy audio recordings from.
+    # None disables audio copying. Files are copied into SyncConfig.local_dir.
+    source_dir: Optional[Path] = None
+    exts: Tuple[str, ...] = (".mp3", ".wav")
+
+
+@dataclass
 class Config:
     sync: SyncConfig = field(default_factory=SyncConfig)
     convert: ConvertConfig = field(default_factory=ConvertConfig)
+    audio: AudioConfig = field(default_factory=AudioConfig)
+
+
+def _parse_exts(raw: str) -> Tuple[str, ...]:
+    """Normalize a comma-separated extension list to lowercase, dot-prefixed."""
+    exts = []
+    for part in raw.split(","):
+        ext = part.strip().lower()
+        if not ext:
+            continue
+        if not ext.startswith("."):
+            ext = "." + ext
+        exts.append(ext)
+    return tuple(exts)
 
 
 def _merged_values(path: Optional[Path]) -> Dict[str, str]:
@@ -96,6 +120,13 @@ def load_config(path: Optional[Path] = None) -> Config:
         if policy not in ("strict", "loose"):
             raise ConfigError(f"NOTESYNC_POLICY must be 'strict' or 'loose', got {policy!r}")
         cfg.convert.policy = policy
+    if values.get("NOTESYNC_AUDIO_SOURCE_DIR"):
+        cfg.audio.source_dir = Path(values["NOTESYNC_AUDIO_SOURCE_DIR"]).expanduser()
+    if values.get("NOTESYNC_AUDIO_EXTS"):
+        exts = _parse_exts(values["NOTESYNC_AUDIO_EXTS"])
+        if not exts:
+            raise ConfigError("NOTESYNC_AUDIO_EXTS must list at least one extension")
+        cfg.audio.exts = exts
 
     return cfg
 
@@ -105,6 +136,7 @@ def write_config(
     local_dir: str,
     output_dir: str = "",
     mode: str = "copy",
+    audio_source_dir: str = "",
     path: Optional[Path] = None,
 ) -> Path:
     """Write a .env config file, creating parent directories as needed."""
@@ -122,6 +154,14 @@ def write_config(
     else:
         lines.append("# NOTESYNC_OUTPUT_DIR=~/Supernote/png  # default: alongside .note files")
     lines.append("NOTESYNC_POLICY=strict")
+    if audio_source_dir:
+        lines.append(f"NOTESYNC_AUDIO_SOURCE_DIR={audio_source_dir}")
+    else:
+        lines.append(
+            "# NOTESYNC_AUDIO_SOURCE_DIR=/media/you/SUPERNOTE/EXPORT  "
+            "# USB directory to copy audio from"
+        )
+    lines.append("# NOTESYNC_AUDIO_EXTS=.mp3,.wav")
     lines.append("")
 
     path.write_text("\n".join(lines))
