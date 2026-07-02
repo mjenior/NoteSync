@@ -1,6 +1,8 @@
 # notesync
 
-This is a simple python CLI tool I created to sync notes from my Supernote tablet locally, then convert them to easily LLM interpretable txt format.
+This is a simple python CLI tool I created to sync my Supernote files from Gdrive locally, then convert them to easily LLM-interpretable txt format.
+
+Requires rclone access configuration as well as setup of Gdrive Supernote syncing.
 
 Sync Supernote `.note` files from a cloud remote via [rclone](https://rclone.org/),
 then extract their real-time recognition text to `.txt` files using
