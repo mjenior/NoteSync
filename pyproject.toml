@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "notesync"
+version = "0.1.0"
+description = "Sync Supernote .note files via rclone and extract real-time recognition text to .txt"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "typer>=0.9",
+    "supernotelib>=0.5",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7",
+]
+
+[project.scripts]
+notesync = "notesync.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
