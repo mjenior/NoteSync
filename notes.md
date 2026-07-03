@@ -1,11 +1,13 @@
 ---
 name: notes
-description: Enrich a set of handwritten Supernote meeting notes into a polished markdown artifact by using the meeting audio recording to recover critical information that the notes missed or under-captured — decisions, action items, owners, dates, risks, open questions, and follow-up requirements. The notes arrive as per-page .png images produced by notesync (which syncs .note files from the cloud and renders each page); run notesync first, then read the page images. Use this skill when the user provides Supernote meeting notes plus an audio recording or transcript and asks to enrich, complete, or fill gaps in their notes, or for meeting content analysis, minutes, action extraction, or a summary document.
+description: Enrich a set of handwritten Supernote meeting notes into a polished markdown artifact by using the meeting audio recording to recover critical information that the notes missed or under-captured — decisions, action items, owners, dates, risks, open questions, and follow-up requirements. The notes arrive as per-page .png images produced by notesync (which syncs .note files from the cloud and renders each page); run notesync first, then read the page images. The archive also contains daily checklist pages (checkbox-prefixed entries) that must be identified and excluded — only meeting notes (labeled at the top with the topic or person, e.g., "____ meeting") are enriched. Use this skill when the user provides Supernote meeting notes plus an audio recording or transcript and asks to enrich, complete, or fill gaps in their notes, or for meeting content analysis, minutes, action extraction, or a summary document.
 ---
 
 Use this skill to enrich a set of personal meeting notes by mining the meeting audio recording for critical information that the notes captured poorly or missed entirely.
 
 The personal notes are the backbone of the deliverable: preserve their structure, priorities, and the note-taker's intent. The audio's primary job is to close gaps — recover decisions, owners, dates, technical details, and follow-ups that the notes left thin, ambiguous, or absent.
+
+The synced note archive contains two kinds of handwritten pages: **meeting notes** (the target of this skill) and **daily checklists** (not meeting content — never enrich these or mix them into the deliverable). Identify each page's type before synthesis; see "Distinguishing meeting notes from daily checklists" below.
 
 The notes are handwritten pages captured on a Supernote device. `notesync` syncs the `.note` files from the cloud and renders **one `.png` image per page**; you read those images directly (the Read tool renders images visually). There is no extracted text layer — treat legibility as a first-class concern and mark any handwriting you cannot read with confidence.
 
@@ -38,6 +40,22 @@ A single meeting's notes span **all pages sharing one `YYYYMMDD_HHMMSS` stem**. 
 
 Unless the user specifies different paths, look for files in these default directories. If the user has set `NOTESYNC_OUTPUT_DIR`, the `.png` pages are written there instead of alongside the `.note` files.
 
+## Distinguishing meeting notes from daily checklists
+
+The rendered pages include both meeting notes and daily checklists, and filenames alone do not tell them apart — you must look at the page content. Classify every candidate page before including it in synthesis:
+
+- **Daily checklists** always have a checkbox drawn to the left of each entry (an empty, checked, or crossed-out box at the start of each line). A page whose entries are checkbox-prefixed line items is a checklist, regardless of its date or proximity to an audio recording.
+- **Meeting notes** generally carry a label at the top of the first page identifying the meeting — either the topic or the specific person being met with, typically in the form "____ meeting" (e.g., "Roadmap meeting", "Sarah meeting"). Body content is freeform prose, bullets, diagrams, and marginalia rather than uniform checkbox rows.
+
+Apply the classification like this:
+
+1. Checkboxes are the decisive signal: left-aligned checkboxes on the entries means checklist — exclude the page from meeting synthesis even if a top label is present or an audio file has a nearby timestamp.
+2. No checkboxes plus a meeting-style header means meeting notes — include the page.
+3. If a page has neither signal (no checkboxes, no header — e.g., a continuation page), use its `YYYYMMDD_HHMMSS` stem: all pages of one `.note` share a stem and a type, so classify the continuation page the same as page `-01` of that stem.
+4. If a page is genuinely ambiguous (mixed content, or an unlabeled single-page note without checkboxes), ask the user whether it belongs to the meeting rather than silently including or dropping it.
+
+When a checklist page's timestamp pairs closely with the requested meeting's audio, mention that you excluded it and why, so the user can override if the classification is wrong. Checklist content never feeds the meeting deliverable — do not fold checklist tasks into the action items table.
+
 ## Source policy
 
 1. Treat the handwritten note pages as the anchor for structure, emphasis, terminology, acronyms, names, topic priorities, and the note-taker's intent. Carry their substance forward into the deliverable, including diagrams, arrows, boxes, and marginalia — describe visual structure the note-taker used to organize ideas.
@@ -49,7 +67,7 @@ Unless the user specifies different paths, look for files in these default direc
 
 ## Method
 
-1. Read the note pages first, in ascending page order, to establish the note-taker's structure, priorities, terminology, and topic anchors. Treat these as the scaffold you will enrich. As you read, transcribe the handwriting into a working outline and flag any word or number you are not confident you read correctly.
+1. Classify the candidate pages first (see "Distinguishing meeting notes from daily checklists") and set aside any checklist pages. Then read the meeting-note pages in ascending page order to establish the note-taker's structure, priorities, terminology, and topic anchors. Treat these as the scaffold you will enrich. As you read, transcribe the handwriting into a working outline and flag any word or number you are not confident you read correctly.
 2. Review the full recording or transcript before writing. For long meetings, segment the content and keep a running evidence map so early topics are not lost.
 3. Perform a gap analysis by comparing the recording against the notes. For each topic the notes raise, ask what the recording adds, corrects, or resolves. Then scan for critical topics the recording covers that the notes omit entirely. Track:
    - decisions and commitments the notes missed or recorded ambiguously;
